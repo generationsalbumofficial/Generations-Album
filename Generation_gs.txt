@@ -46,7 +46,7 @@ const DRIVE_FOLDER_ID = '1TfC9tgyAn-eSojLwx5YBYf5GKYcZcjF4';   // Google Drive f
 const SCHEMA = {
   Users:       ['UserID', 'Name', 'Email', 'PasswordSalt', 'PasswordHash', 'Created', 'LastLogin'],
   Sessions:    ['TokenHash', 'UserID', 'Expires'],
-  Generations: ['Email', 'GID', 'Names', 'Images', 'Convertor', 'Marriage', 'LinkedGID', 'Updated', 'Visibility', 'Hide', 'UIDs'],
+  Generations: ['Email', 'GID', 'Names', 'Images', 'Convertor', 'Marriage', 'LinkedGID', 'Updated', 'Visibility', 'Hide', 'UIDs', 'GenPass', 'MarrySeq'],
   GenShares:   ['GID', 'Viewers']
 };
 
@@ -57,7 +57,7 @@ function doGet() {
   return out_({ status: 'success', message: 'Generation Album API is running' });
 }
 
-const READ_ONLY = { loadIndex: 1, getGen: 1, publicGen: 1, genShareList: 1, findPerson: 1 };   // these never write, so they do not wait in the queue
+const READ_ONLY = { loadIndex: 1, getGen: 1, publicGen: 1, genShareList: 1, findPerson: 1, marriages: 1 };   // these never write, so they do not wait in the queue
 function doPost(e) {
   const lock = LockService.getScriptLock();
   let locked = false;
@@ -93,7 +93,7 @@ function sheet_(name) {
   const headers = SCHEMA[name];
   const ss = SS_ || (SS_ = SpreadsheetApp.getActiveSpreadsheet());
   const found = ss.getSheetByName(name);
-  const cache = CacheService.getScriptCache(), ck = 'sheetok5_' + name;
+  const cache = CacheService.getScriptCache(), ck = 'sheetok6_' + name;
   if (found && cache.get(ck)) return found;            // headers were checked a few minutes ago
   const sh = found || ss.insertSheet(name);
   if (sh.getMaxColumns() < headers.length) sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());
@@ -351,6 +351,61 @@ function cleanRow_(r) {
   return row;
 }
 
+/* ===================== generation password + marriages ===================== */
+const MAX_MARRIAGES = 4;                                    // one person can be Father (or Mother) in at most 4 generations (= marriages)
+const PASS_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';      // no 0/O, 1/I
+/* A random generation password (6 easy-to-read characters). It is stored as text, because the admin must be able to see and copy it. */
+function newPass_() {
+  let s = '';
+  for (let i = 0; i < 6; i++) s += PASS_CHARS.charAt(Math.floor(Math.random() * PASS_CHARS.length));
+  return s;
+}
+function cleanPass_(p) {
+  p = String(p == null ? '' : p).trim();
+  if (p.length < 4 || p.length > 32 || !/^[\x21-\x7E]+$/.test(p)) throw new Error('The password must have 4 to 32 characters (letters, digits or symbols, no spaces).');
+  return p;
+}
+/* MarrySeq cell "fatherStamp,motherStamp": when the Father / Mother of this generation was LINKED in as a second (third ...) marriage. Empty = original. */
+function seqList_(cell) { const a = String(cell == null ? '' : cell).split(',').map(trim_); return [a[0] || '', a[1] || '']; }
+/* uid -> every generation where this person is Father (or Mother) = his / her marriages, in order (link time, then sheet order) */
+function marriageMap_(all) {
+  const map = {};
+  all.forEach(function (g, i) {
+    const gid = g[1].trim();
+    if (!/^\d{8}$/.test(gid)) return;
+    const conv = g[4].split(',').map(trim_), uids = g[10].split(',').map(trim_), sq = seqList_(g[12]);
+    conv.forEach(function (c, k) {
+      if (c !== 'Fa' && c !== 'Mo') return;
+      const u = uids[k];
+      if (!/^\d{4}$/.test(u)) return;
+      (map[u] = map[u] || []).push({ gid: gid, conv: c, seq: Number(sq[c === 'Fa' ? 0 : 1]) || 0, i: i });
+    });
+  });
+  Object.keys(map).forEach(function (u) { map[u].sort(function (a, b) { return a.seq - b.seq || a.i - b.i; }); });
+  return map;
+}
+/* the marriage GIDs of the Father (f) and the Mother (m) of one row, only when there are 2 or more (then the website shows the numbers 1 2 3 ...) */
+function marrOf_(map, g) {
+  const out = { f: '', m: '' };
+  const conv = g[4].split(',').map(trim_), uids = g[10].split(',').map(trim_);
+  ['Fa', 'Mo'].forEach(function (c) {
+    const k = conv.indexOf(c);
+    if (k < 0) return;
+    const list = (map[uids[k]] || []).filter(function (e) { return e.conv === c; });
+    if (list.length >= 2) out[c === 'Fa' ? 'f' : 'm'] = list.map(function (e) { return e.gid; }).join(',');
+  });
+  return out;
+}
+/* may this user READ that row? (Public, his own, or shared with him) */
+function readRule_(me, modes) {
+  return function (g) { return visOf_(g[8]) === 'Public' || (!!me && (g[0].trim().toLowerCase() === me.email || !!modes[g[1].trim()])); };
+}
+function sharedModes_(email) {
+  const m = {};
+  rows_(sheet_('GenShares')).forEach(function (x) { parseShares_(x[1]).forEach(function (p) { if (p.email === email) m[x[0].trim()] = p.mode; }); });
+  return m;
+}
+
 /* ===================== person UIDs ===================== */
 const isParentConv_ = function (c) { return c === 'Fa' || c === 'Mo'; };
 /* every 4-digit UID that is already in the sheet, as an object {uid: true} */
@@ -368,30 +423,38 @@ function newUid_(used) {
   for (let n = 1000; n <= 9999; n++) { const u = String(n); if (!used[u]) { used[u] = true; return u; } }
   throw new Error('All 9000 UIDs are used.');
 }
-/* A UID is one PERSON. It may appear in two generations only as the same person: Father/Mother in his own family generation and Son/Daughter
-   in his parents' one, and those two entries must point to each other (LinkedGID). Anything else is a clash (e.g. a new person got a UID that
-   is already taken). Only the UIDs of the rows being saved are checked. */
+/* A UID is one PERSON. It may appear in two kinds of places only:
+   - as Son/Daughter in his parents' generation (ONCE) and as Father/Mother in his own family; those entries must point to each other (LinkedGID)
+   - as Father (or Mother) in several generations = his marriages. Every one of them except one must have been LINKED through the Marriage tab
+     (MarrySeq stamp), at most MAX_MARRIAGES, and all with the same role.
+   Anything else is a clash (e.g. a new person got a UID that is already taken). Only the UIDs of the rows being saved are checked. */
 function checkUids_(all, upsert, skip) {
-  const finalRows = {};
-  all.forEach(function (g) { const id = g[1].trim(); if (!skip[id] && /^\d{8}$/.test(id)) finalRows[id] = { conv: g[4], uids: g[10], links: g[6] }; });
-  upsert.forEach(function (row) { finalRows[row.gid] = { conv: row.conv, uids: row.uids, links: row.links }; });
+  const finalRows = {}, oldSeq = {};
+  all.forEach(function (g) { oldSeq[g[1].trim()] = g[12]; });
+  all.forEach(function (g) { const id = g[1].trim(); if (!skip[id] && /^\d{8}$/.test(id)) finalRows[id] = { conv: g[4], uids: g[10], links: g[6], seq: g[12] }; });
+  upsert.forEach(function (row) { finalRows[row.gid] = { conv: row.conv, uids: row.uids, links: row.links, seq: oldSeq[row.gid] || '' }; });   // the marriage stamps stay as they are saved
   const touched = {}, by = {};
   upsert.forEach(function (row) { row.uids.split(',').forEach(function (u) { touched[u] = true; }); });
   Object.keys(finalRows).forEach(function (id) {
-    const f = finalRows[id], u = f.uids.split(','), c = f.conv.split(','), l = f.links.split(',');
+    const f = finalRows[id], u = f.uids.split(','), c = f.conv.split(','), l = f.links.split(','), sq = seqList_(f.seq);
     u.forEach(function (x, k) {
       x = x.trim();
       if (!x || !touched[x]) return;
-      (by[x] = by[x] || []).push({ gid: id, parent: isParentConv_(c[k].trim()), link: (l[k] || '').trim() });
+      const cv = c[k].trim(), parent = isParentConv_(cv);
+      (by[x] = by[x] || []).push({ gid: id, conv: cv, parent: parent, link: (l[k] || '').trim(), stamped: parent && !!sq[cv === 'Fa' ? 0 : 1] });
     });
   });
   Object.keys(by).forEach(function (x) {
     const e = by[x];
     if (e.length === 1) return;
-    let ok = false;
-    if (e.length === 2 && e[0].parent !== e[1].parent) {
-      const p = e[0].parent ? e[0] : e[1], c = e[0].parent ? e[1] : e[0];
-      ok = c.link === p.gid || p.link === c.gid;
+    const parents = e.filter(function (y) { return y.parent; }), kids = e.filter(function (y) { return !y.parent; });
+    let ok = kids.length <= 1 && parents.length <= MAX_MARRIAGES;
+    if (ok && parents.length > 1) {
+      ok = parents.every(function (y) { return y.conv === parents[0].conv; }) &&
+           parents.filter(function (y) { return !y.stamped; }).length <= 1;
+    }
+    if (ok && kids.length === 1) {
+      ok = parents.length >= 1 && parents.every(function (y) { return kids[0].link === y.gid || y.link === kids[0].gid; });
     }
     if (!ok) throw new Error('UID_CLASH:' + x);
   });
@@ -417,9 +480,22 @@ function syncOthers_(sh, all, canEdit, upsert, removedGids, skip) {
       hide: hideList_(all[i][9], all[i][4].split(',').length), dirty: false, hdirty: false
     });
   };
+  const copy = function (L, k, name, image, h) {
+    if (L.names[k] !== name) { L.names[k] = name; L.dirty = true; }
+    // the person who saved may not have been able to SEE a hidden photo (it is blank for him): then his blank must never wipe or un-hide the real one
+    if (!image && L.images[k] && L.hide[k] === 'Yes' && h !== 'Yes') return;
+    if (L.images[k] !== image) { L.images[k] = image; L.dirty = true; }
+    if (L.hide[k] !== h) { L.hide[k] = h; L.hdirty = true; }            // hiding the photo counts in EVERY row of the same person
+  };
+  const marrIdx = {};                                                   // uid -> Father / Mother entries in the other rows I may write
+  all.forEach(function (g, i) {
+    if (!mine(g)) return;
+    const cv = g[4].split(',').map(trim_), uu = g[10].split(',').map(trim_);
+    cv.forEach(function (c, k) { if ((c === 'Fa' || c === 'Mo') && /^\d{4}$/.test(uu[k])) (marrIdx[uu[k]] = marrIdx[uu[k]] || []).push({ i: i, k: k, conv: c }); });
+  });
   upsert.forEach(function (row) {
     const names = row.names.split(','), images = row.images.split(','), conv = row.conv.split(',').map(trim_), links = row.links.split(',').map(trim_);
-    const hs = row.hide.split(',').map(trim_);
+    const hs = row.hide.split(',').map(trim_), uids = row.uids.split(',').map(trim_);
     conv.forEach(function (c, j) {
       if (byGid[links[j]] === undefined) return;
       const L = get(byGid[links[j]]);
@@ -434,12 +510,11 @@ function syncOthers_(sh, all, canEdit, upsert, removedGids, skip) {
         if (k >= 0 && L.links[k] !== row.gid) { L.links[k] = row.gid; L.dirty = true; }
       }
       if (k < 0) return;
-      if (L.names[k] !== names[j]) { L.names[k] = names[j]; L.dirty = true; }
-      // the person who saved may not have been able to SEE a hidden photo (it is blank for him): then his blank must never wipe or un-hide the real one
-      const blind = !images[j] && L.images[k] && L.hide[k] === 'Yes' && hs[j] !== 'Yes';
-      if (blind) return;
-      if (L.images[k] !== images[j]) { L.images[k] = images[j]; L.dirty = true; }
-      if (L.hide[k] !== hs[j]) { L.hide[k] = hs[j]; L.hdirty = true; }       // hiding the photo counts in BOTH rows of the same person
+      copy(L, k, names[j], images[j], hs[j]);
+    });
+    conv.forEach(function (c, j) {                                      // the same person as Father / Mother of his OTHER marriages (same UID)
+      if (c !== 'Fa' && c !== 'Mo') return;
+      (marrIdx[uids[j]] || []).forEach(function (t) { if (t.conv === c) copy(get(t.i), t.k, names[j], images[j], hs[j]); });
     });
   });
   if (removedGids.length) {                                             // a deleted generation must not stay linked from ANY row (even one that belongs to somebody else)
@@ -626,15 +701,16 @@ const ACTIONS = {
     });
     let nm = null;
     const allRows = rows_(sheet_('Generations')), usedUids = Object.keys(usedUids_(allRows)).join(',');   // the website picks new UIDs that are not in this list
+    const mmap = marriageMap_(allRows);
     allRows.forEach(function (g) {
       const owner = g[0].trim().toLowerCase(), gid = g[1].trim();
       if (!/^\d{8}$/.test(gid)) return;                     // old "Pending" rows are ignored
       const hide = hideList_(g[9], g[4].split(',').length);
       if (owner === u.email) {
-        list.push({ full: true, row: { gid: gid, names: g[2], images: g[3], conv: g[4], marriage: g[5], links: g[6], vis: visOf_(g[8]), hide: hide.join(','), uids: g[10], mine: true, role: '', by: '', upd: g[7] } });
+        list.push({ full: true, row: { gid: gid, names: g[2], images: g[3], conv: g[4], marriage: g[5], links: g[6], vis: visOf_(g[8]), hide: hide.join(','), uids: g[10], marr: marrOf_(mmap, g), mine: true, role: '', by: '', upd: g[7] } });
       } else if (modes[gid] === 'E') {
         nm = nm || userNames_();
-        list.push({ full: true, row: { gid: gid, names: g[2], images: g[3], conv: g[4], marriage: g[5], links: g[6], vis: visOf_(g[8]), hide: hide.join(','), uids: g[10], mine: false, role: 'E', by: nm[owner] || owner, upd: g[7] } });
+        list.push({ full: true, row: { gid: gid, names: g[2], images: g[3], conv: g[4], marriage: g[5], links: g[6], vis: visOf_(g[8]), hide: hide.join(','), uids: g[10], marr: marrOf_(mmap, g), mine: false, role: 'E', by: nm[owner] || owner, upd: g[7] } });
       } else if (modes[gid] === 'V') {
         nm = nm || userNames_();
         shared.push({ gid: gid, names: g[2], images: maskImages_(g[3], hide), conv: g[4], marriage: g[5], links: g[6], vis: visOf_(g[8]), by: nm[owner] || owner });
@@ -657,7 +733,7 @@ const ACTIONS = {
         const owner = String(ids[i][0]).trim().toLowerCase(), mine = owner === u.email;
         if (!mine && shareModeOf_(gid, u.email) !== 'E') break;
         const g = sh.getRange(i + 2, 1, 1, SCHEMA.Generations.length).getValues()[0].map(function (c) { return String(c == null ? '' : c); });
-        return { row: { gid: g[1], names: g[2], images: g[3], conv: g[4], marriage: g[5], links: g[6], vis: visOf_(g[8]), hide: hideList_(g[9], g[4].split(',').length).join(','), uids: g[10],
+        return { row: { gid: g[1], names: g[2], images: g[3], conv: g[4], marriage: g[5], links: g[6], vis: visOf_(g[8]), hide: hideList_(g[9], g[4].split(',').length).join(','), uids: g[10], marr: marrOf_(marriageMap_(rows_(sh)), g),
                         mine: mine, role: mine ? '' : 'E', by: mine ? '' : (userNames_()[owner] || owner), upd: g[7] } };
       }
     }
@@ -684,6 +760,7 @@ const ACTIONS = {
         const mode = me && !isOwner ? shareModeOf_(gid, me.email) : '';
         if (vis === 'Public' || isOwner || mode) {
           return { row: { gid: g[1], names: g[2], images: maskImages_(g[3], hideList_(g[9], g[4].split(',').length)), conv: g[4], marriage: g[5], links: g[6], vis: vis,
+                          marr: marrOf_(marriageMap_(rows_(sh)), g),
                           by: mode ? (userNames_()[owner] || '') : '' } };
         }
         break;
@@ -827,7 +904,7 @@ const ACTIONS = {
       if (where[row.gid]) {
         sh.getRange(where[row.gid], 1, 1, vals.length).setNumberFormat('@').setValues([vals]);
       } else {
-        where[row.gid] = append_(sh, vals);
+        where[row.gid] = append_(sh, vals.concat([newPass_(), '']));      // a new generation starts with a random password
       }
     });
     remove.map(function (k) { return where[k]; }).filter(Boolean)
@@ -836,6 +913,156 @@ const ACTIONS = {
     dropGenShares_(removedGids);
     trashUnusedPhotos_(oldPhotos, upsert.map(function (row) { return row.images; }));
     return { upd: stamp };
+  },
+
+  /* ---- GENERATION PASSWORD. Owner or admin mode (E Mod) only. A password that does not exist yet (old generation) is created now. ---- */
+  genPass: function (r) {
+    const u = auth_(r.token), gid = String(r.gid || '').trim();
+    if (!/^\d{8}$/.test(gid)) throw new Error('Invalid GID.');
+    const sh = sheet_('Generations'), all = rows_(sh), canEdit = editRule_(u, all);
+    for (let i = 0; i < all.length; i++) {
+      if (all[i][1].trim() !== gid) continue;
+      if (!canEdit(all[i])) break;
+      let pass = all[i][11].trim();
+      if (!pass) { pass = newPass_(); sh.getRange(i + 2, 12).setNumberFormat('@').setValue(pass); }
+      return { pass: pass };
+    }
+    throw new Error('Generation not found.');
+  },
+  /* r.random = true -> a new random password, otherwise r.pass (4-32 characters) */
+  genPassSet: function (r) {
+    const u = auth_(r.token), gid = String(r.gid || '').trim();
+    if (!/^\d{8}$/.test(gid)) throw new Error('Invalid GID.');
+    const pass = r.random ? newPass_() : cleanPass_(r.pass);
+    const sh = sheet_('Generations'), all = rows_(sh), canEdit = editRule_(u, all);
+    for (let i = 0; i < all.length; i++) {
+      if (all[i][1].trim() !== gid) continue;
+      if (!canEdit(all[i])) break;
+      sh.getRange(i + 2, 12).setNumberFormat('@').setValue(pass);
+      return { pass: pass };
+    }
+    throw new Error('Generation not found.');
+  },
+
+  /* ---- MARRIAGE TAB: the marriages (generations) of the Father and of the Mother of ONE generation.
+     Another generation that the user may not read is listed without names. ---- */
+  marriages: function (r) {
+    const me = auth_(r.token), gid = String(r.gid || '').trim();
+    if (!/^\d{8}$/.test(gid)) throw new Error('Invalid GID.');
+    const all = rows_(sheet_('Generations')), canRead = readRule_(me, sharedModes_(me.email)), canEdit = editRule_(me, all);
+    const C = all.filter(function (g) { return g[1].trim() === gid; })[0];
+    if (!C || !canRead(C)) throw new Error('Generation not found.');
+    const map = marriageMap_(all), conv = C[4].split(',').map(trim_), uids = C[10].split(',').map(trim_);
+    const side = function (c) {
+      const k = conv.indexOf(c);
+      if (k < 0) return null;
+      const entries = (map[uids[k]] || []).filter(function (e) { return e.conv === c; });
+      return {
+        uid: uids[k], stamped: !!seqList_(C[12])[c === 'Fa' ? 0 : 1], name: String(C[2].split(',')[k] || '').trim(), photo: hideList_(C[9], conv.length)[k] === 'Yes' ? '' : String(C[3].split(',')[k] || '').trim(),
+        list: entries.map(function (e) {
+          const g = all[e.i], cv = g[4].split(',').map(trim_), ok = cv.indexOf(c === 'Fa' ? 'Mo' : 'Fa'), readable = canRead(g);
+          return { gid: e.gid, current: e.gid === gid, readable: readable, canEdit: canEdit(g), stamped: !!seqList_(g[12])[c === 'Fa' ? 0 : 1],
+                   spouse: readable && ok >= 0 ? String(g[2].split(',')[ok] || '').trim() : '',
+                   photo: readable && ok >= 0 && hideList_(g[9], cv.length)[ok] !== 'Yes' ? String(g[3].split(',')[ok] || '').trim() : '' };
+        })
+      };
+    };
+    return { gid: gid, canEdit: canEdit(C), max: MAX_MARRIAGES, father: side('Fa'), mother: side('Mo') };
+  },
+
+  /* ---- ADD A MARRIAGE. The Father (r.role 'father') or the Mother ('mother') of generation r.gid gets one more marriage: the generation r.target.
+     In that generation the Father (Mother) slot is taken over by THIS person: same UID, name, photo - but the Generation ID of r.target does NOT change.
+     So one UID can sit in many generations, one per wife (husband). The admin of r.gid must know the Generation ID + password of r.target
+     (an admin of r.target does not need the password). Wrong passwords are limited like wrong login passwords. ---- */
+  linkMarriage: function (r) {
+    const u = auth_(r.token), gid = String(r.gid || '').trim(), target = String(r.target || '').trim();
+    const c = r.role === 'mother' ? 'Mo' : 'Fa', who = c === 'Fa' ? 'Father' : 'Mother';
+    if (!/^\d{8}$/.test(gid)) throw new Error('Invalid GID.');
+    if (!/^\d{8}$/.test(target)) throw new Error('The Generation ID must have 8 digits.');
+    const lk = 'link:' + u.email;
+    checkThrottle_(lk);
+    const sh = sheet_('Generations'), all = rows_(sh), canEdit = editRule_(u, all);
+    const idx = {};
+    all.forEach(function (g, i) { idx[g[1].trim()] = i; });
+    if (idx[gid] === undefined) throw new Error('Generation not found.');
+    const C = all[idx[gid]];
+    if (!canEdit(C)) throw new Error('Only the admin of this generation can add a marriage.');
+    if (target === gid) throw new Error('Enter the Generation ID of the OTHER generation (the second ' + (c === 'Fa' ? 'wife' : 'husband') + '\u2019s family).');
+    const wrong = function () { addFail_(lk); return new Error('Generation ID or password is wrong.'); };
+    if (idx[target] === undefined) throw wrong();
+    const X = all[idx[target]];
+    if (!canEdit(X)) {                                                // somebody else's generation: the password opens it
+      const real = X[11].trim();
+      if (!real || !sameStr_(real, String(r.pass == null ? '' : r.pass).trim())) throw wrong();
+    }
+    clearFail_(lk);
+    const cc = C[4].split(',').map(trim_), cu = C[10].split(',').map(trim_), j = cc.indexOf(c);
+    if (j < 0 || !String(C[2].split(',')[j] || '').trim()) throw new Error('Fill in the ' + who + '\u2019s name first.');
+    const P = cu[j];
+    const xc = X[4].split(',').map(trim_), xu = X[10].split(',').map(trim_), jx = xc.indexOf(c);
+    if (jx < 0) throw wrong();
+    const old = xu[jx];
+    if (xu.indexOf(P) >= 0) throw new Error('This person is already in that generation.');
+    if ((marriageMap_(all)[P] || []).length >= MAX_MARRIAGES) throw new Error('One person can have at most ' + MAX_MARRIAGES + ' marriages.');
+    const elsewhere = all.some(function (g, i) { return i !== idx[target] && g[10].split(',').some(function (x) { return x.trim() === old; }); });
+    if (elsewhere) throw new Error('The ' + who + ' of that generation is also part of another generation (for example he / she has parents added), so he / she cannot be replaced.');
+    const names = X[2].split(','), images = X[3].split(','), links = X[6].split(',').map(trim_), mar = X[5].split(','), hide = hideList_(X[9], xc.length);
+    const cNames = C[2].split(','), cImages = C[3].split(','), cLinks = C[6].split(',').map(trim_), cHide = hideList_(C[9], cc.length);
+    xu[jx] = P; names[jx] = cNames[j]; images[jx] = cImages[j]; links[jx] = cLinks[j]; hide[jx] = cHide[j]; mar[jx] = 'Yes';
+    const sq = seqList_(X[12]);
+    sq[c === 'Fa' ? 0 : 1] = String(Date.now());
+    const stamp = new Date().toISOString();
+    sh.getRange(idx[target] + 2, 1, 1, 13).setNumberFormat('@')
+      .setValues([[X[0], X[1], names.join(','), images.join(','), X[4], mar.join(','), links.join(','), stamp, X[8], hide.join(','), xu.join(','), X[11], sq.join(',')]]);
+    trashUnusedPhotos_([X[3]], [images.join(',')]);
+    return { gid: target, upd: stamp };
+  },
+
+  /* ---- DELETE A MARRIAGE between r.gid (the generation the admin is in) and r.other. The person (Father / Mother of r.gid) is taken out of the
+     generation that was LINKED IN later (the one with the marriage stamp): r.other if it was linked in, otherwise r.gid itself (r.other is then
+     his original marriage). In that generation a COPY of him / her stays (same name and photo, a NEW UID), so nothing else changes there.
+     Taking him out of r.other needs the same rights as linkMarriage (admin of r.other, or its password). ---- */
+  unlinkMarriage: function (r) {
+    const u = auth_(r.token), gid = String(r.gid || '').trim(), other = String(r.other || '').trim();
+    const c = r.role === 'mother' ? 'Mo' : 'Fa', si = c === 'Fa' ? 0 : 1;
+    if (!/^\d{8}$/.test(gid) || !/^\d{8}$/.test(other)) throw new Error('Invalid GID.');
+    if (gid === other) throw new Error('The generation you are in cannot be deleted from its own marriage list.');
+    const lk = 'link:' + u.email;
+    checkThrottle_(lk);
+    const sh = sheet_('Generations'), all = rows_(sh), canEdit = editRule_(u, all);
+    const idx = {};
+    all.forEach(function (g, i) { idx[g[1].trim()] = i; });
+    if (idx[gid] === undefined || idx[other] === undefined) throw new Error('Generation not found.');
+    const C = all[idx[gid]], X = all[idx[other]];
+    if (!canEdit(C)) throw new Error('Only the admin of this generation can delete a marriage.');
+    const cc = C[4].split(',').map(trim_), cu = C[10].split(',').map(trim_), j = cc.indexOf(c);
+    const xc = X[4].split(',').map(trim_), xu = X[10].split(',').map(trim_), jx = xc.indexOf(c);
+    if (j < 0 || jx < 0 || xu[jx] !== cu[j]) throw new Error('That generation is not a marriage of this person.');
+    const P = cu[j];
+    const dropX = !!seqList_(X[12])[si];                              // linked in later -> it lets go
+    if (!dropX && !seqList_(C[12])[si]) throw new Error('This marriage cannot be deleted.');
+    const T = dropX ? { row: X, i: idx[other], keep: gid, gone: other } : { row: C, i: idx[gid], keep: other, gone: gid };
+    if (dropX && !canEdit(X)) {
+      const real = X[11].trim();
+      if (!real || !sameStr_(real, String(r.pass == null ? '' : r.pass).trim())) { addFail_(lk); throw new Error('The password of that generation is wrong.'); }
+    }
+    clearFail_(lk);
+    const g = T.row, tc = g[4].split(',').map(trim_), tu = g[10].split(',').map(trim_), tl = g[6].split(',').map(trim_), k = tc.indexOf(c);
+    tu[k] = newUid_(usedUids_(all)); tl[k] = 'No';
+    const sq = seqList_(g[12]);
+    sq[si] = '';
+    const stamp = new Date().toISOString();
+    sh.getRange(T.i + 2, 1, 1, 13).setNumberFormat('@')
+      .setValues([[g[0], g[1], g[2], g[3], g[4], g[5], tl.join(','), stamp, g[8], g[9], tu.join(','), g[11], sq.join(',')]]);
+    // his place as Son/Daughter in his parents' generation pointed to the generation he left: point it to the one he keeps (best effort, only rows I may write)
+    all.forEach(function (row, i) {
+      if (!canEdit(row)) return;
+      const gc = row[4].split(',').map(trim_), gu = row[10].split(',').map(trim_), gl = row[6].split(',').map(trim_);
+      let ch = false;
+      gc.forEach(function (cv, q) { if (!isParentConv_(cv) && gu[q] === P && gl[q] === T.gone) { gl[q] = T.keep; ch = true; } });
+      if (ch) sh.getRange(i + 2, 7).setNumberFormat('@').setValue(gl.join(','));
+    });
+    return { upd: stamp, left: T.gone };
   },
 
   /* ---- SHARING (per generation). Only the OWNER (admin) of a generation can use these.
