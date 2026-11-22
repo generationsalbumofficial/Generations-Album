@@ -167,17 +167,68 @@ textarea.input{resize:vertical;min-height:80px}
 
 /* ---------- generation view ---------- */
 .gtop{text-align:center;padding:14px 16px 0}
-#saveChip{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;box-shadow:0 3px 12px rgba(0,0,0,.28)}
-.gid-btn{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:5px 7px 5px 12px;font:700 11px 'DM Sans',sans-serif;letter-spacing:.1em;color:var(--ink);display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 0 rgba(23,33,29,.7)}
+/* Generation ID pill: settings button on the LEFT, copy button on the RIGHT */
+.gid-btn{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:5px;font:700 11px 'DM Sans',sans-serif;letter-spacing:.1em;color:var(--ink);display:inline-flex;align-items:center;gap:10px;box-shadow:0 2px 0 rgba(23,33,29,.7)}
 .gid-btn .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.gid-btn .cp{width:26px;height:26px;border-radius:50%;background:var(--moss);color:var(--forest);display:grid;place-items:center}
-.gid-btn .cp svg{width:14px;height:14px}
-.gid-btn:active{transform:translateY(2px);box-shadow:none}
+.gid-btn .st,.gid-btn .cp{width:26px;height:26px;border-radius:50%;background:var(--moss);color:var(--forest);display:grid;place-items:center;border:0;padding:0;cursor:pointer}
+.gid-btn .st svg,.gid-btn .cp svg{width:14px;height:14px}
+.gid-btn .st:active,.gid-btn .cp:active{transform:translateY(1px)}
+/* marriage numbers above a Father / Mother card (only when that person has 2 or more marriages) */
+.couple.hasm{--mp:40px}
+.mnums{position:absolute;left:0;right:0;top:0;height:var(--mp);display:flex;align-items:flex-start;gap:7px;padding:0 6px}
+.mno{position:relative;width:31px;height:28px;border-radius:8px;border:2px solid #5f8190;background:#9bb8c6;color:#fff;font:800 14px 'DM Sans',sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 2px 0 rgba(23,33,29,.3)}
+.mno::after{content:'';position:absolute;left:50%;top:100%;width:2.5px;height:12px;margin-left:-1.25px;background:rgba(255,255,255,.65)}
+.mno.cur{background:var(--forest);border-color:var(--ink);cursor:default}
+.mno:active:not(.cur){transform:translateY(1px)}
+/* marriages box inside the Father / Mother popup */
+.mbox{border:2px solid var(--line);border-radius:14px;padding:10px;margin:14px 0 0}
+.mtitle{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mtitle .mcnt{font-size:10.5px;font-weight:800;background:var(--moss);color:var(--forest);padding:3px 9px;border-radius:999px;letter-spacing:0}
+.mloading{color:var(--muted);font-size:12px;text-align:center;padding:6px 0}
+.mph{width:36px;height:36px;flex:none;border-radius:50%;overflow:hidden;background:#E3EDE6;border:2px solid var(--ink);display:grid;place-items:center}
+.mph img{width:100%;height:100%;object-fit:cover}
+.mph svg{width:60%;height:60%}
+.mph.lock{color:var(--muted);background:var(--sand)}
+.mph.lock svg{width:50%;height:50%}
+.mlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mrow{display:flex;align-items:center;gap:9px;padding:8px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.mrow.cur{border-color:var(--forest);background:#F1F7F3}
+.mn{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:#9bb8c6;border:2px solid #5f8190}
+.mrow.cur .mn{background:var(--forest);border-color:var(--ink)}
+.mi{min-width:0;flex:1}
+.mi b{display:block;font-size:12.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi small{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+.mtag{font-size:9.5px;font-weight:800;color:var(--forest);background:var(--moss);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.mdel{width:32px;height:30px;flex:none;border:2px solid var(--danger);color:var(--danger);background:#fff;border-radius:8px;display:grid;place-items:center;padding:0;cursor:pointer}
+.mdel svg{width:15px;height:15px}
+.mopen{flex:none}
+.addm{margin-top:8px;width:100%;border:2px dashed;background:#fff;border-radius:999px;padding:9px 12px;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.addm.father{color:var(--son);border-color:var(--son)}
+.addm.mother{color:var(--daughter);border-color:var(--daughter)}
+.addm span{font-size:15px;line-height:1}
+.merr{display:none;background:#FBEAE5;color:var(--danger);border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.4;margin:10px 0 0}
+.merr.show{display:block}
+/* settings sheet */
+.setrow{margin-bottom:14px}
+.setval{display:flex;align-items:center;gap:8px}
+.setval b{font-size:15px;letter-spacing:.08em;flex:1}
+.setval .input{flex:1;min-width:0;font-weight:700;letter-spacing:.12em}
+.cpy2{width:36px;height:36px;flex:none;border:2px solid var(--ink);border-radius:9px;background:#fff;color:var(--ink);display:grid;place-items:center;padding:0;cursor:pointer}
+.cpy2 svg{width:16px;height:16px;pointer-events:none}
+.cpy2:active{background:var(--sand)}
+#saveChip{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;box-shadow:0 3px 12px rgba(0,0,0,.28)}
 .gidrow{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 .vnote{color:var(--on-bg-soft);font-size:11px;margin:8px auto 0;max-width:320px;line-height:1.35}
-.gid-btn.static{cursor:default}
 .gid-pend{display:inline-block;max-width:320px;background:rgba(255,255,255,.2);color:#fff;border:1.5px dashed rgba(255,255,255,.7);border-radius:10px;padding:8px 14px;font-size:11.5px;line-height:1.35}
-.couple{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:480px;margin:18px auto 0;padding:0 16px 90px;position:relative;align-items:start}
+.couple{display:grid;grid-template-columns:1fr 1fr;gap:var(--cg);max-width:480px;margin:18px auto 0;padding:0 16px 90px;position:relative;align-items:start}
+.couple{--cg:16px;--og:16px}
+/* Father + Mother: a line joins the two cards; when the parents' generation exists, a line also runs from the card to the screen edge (the redirect button stays inside the card) */
+.pc{position:relative;padding-top:var(--mp,0px)}
+.pc-f::after{content:'';position:absolute;left:100%;top:calc(50% + var(--mp,0px)/2);width:var(--cg);height:3px;margin-top:-1.5px;background:rgba(255,255,255,.6)}
+.pc.up::before{content:'';position:absolute;top:calc(18px + var(--mp,0px));width:var(--og);height:3px;margin-top:-1.5px;background:rgba(255,255,255,.6)}
+.pc-f.up::before{right:100%}
+.pc-m.up::before{left:100%}
+
 .colm{min-width:0;display:flex;flex-direction:column;align-items:stretch}
 .addbtn{margin:12px auto 0;border:2px dashed;background:#fff;border-radius:999px;padding:6px 12px;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:6px;position:relative;z-index:2}
 .addbtn.son{color:var(--son);border-color:var(--son)}
@@ -351,7 +402,7 @@ html[dir=rtl] .langbtn{right:auto;left:12px}
    CONFIG - paste your Google Apps Script Web App URL here (see Code.gs).
    Leave empty to try the app in DEMO MODE (data stays in this browser).
    ===================================================================== */
-const CONFIG = { API_URL: 'https://script.google.com/macros/s/AKfycbzbzdDaqhiN-khG0RDZf2WWohM8LnohggOaR44YR-navAcjjYIl0Xg_yvY0Sm3N-9sO/exec' };
+const CONFIG = { API_URL: 'https://script.google.com/macros/s/AKfycbwpW2RscLh0GP-ooD6UUGkBBK0n5dAtKjyLFIgc0nUwL8-6Vtt04DglGfSHeS9Zt_HT/exec' };
 
 /* ---------------------------- helpers ---------------------------- */
 const $ = s => document.querySelector(s);
@@ -520,6 +571,9 @@ const Local = {
     return u;
   },
   h: {
+    async genPass(d, p) { d.passes = d.passes || {}; d.passes[p.gid] = d.passes[p.gid] || 'DEMO23'; return {pass: d.passes[p.gid]}; },
+    async genPassSet(d, p) { d.passes = d.passes || {}; d.passes[p.gid] = p.random ? 'DEMO45' : String(p.pass || '').trim(); return {pass: d.passes[p.gid]}; },
+    async marriages() { throw new Error('The Marriage tab needs the online version of the app.'); },
     async register(d, p) {
       const name = String(p.name || '').trim(), email = String(p.email || '').trim().toLowerCase(), pw = String(p.password || '');
       if (!name) throw new Error('Please enter your name.');
@@ -650,7 +704,15 @@ const loadedByGid = gid => Object.values(T().gens).find(g => g.id === gid);
 const findGen = ref => (ref && (T().gens[ref] || loadedByGid(ref))) || null;
 const hashOf = key => { const g = T().gens[key]; return g && g.id ? g.id : key; };
 /* the generation (key) a person heads / belongs to, if it is already in memory */
-function ownKey(p) { if (p.ownGen && T().gens[p.ownGen]) return p.ownGen; const g = isGid(p.downGid) && loadedByGid(p.downGid); return g ? g.key : null; }
+function ownKey(p) {
+  const d = isGid(p.downGid) && loadedByGid(p.downGid);               // a person with several marriages: the one his parents' row points to is the main one
+  if (d && (d.father === p.uid || d.mother === p.uid)) return d.key;
+  if (p.ownGen && T().gens[p.ownGen]) return p.ownGen;
+  return d ? d.key : null;
+}
+/* he / she is Father / Mother of this generation; one person can be that in several generations (marriages) */
+function setOwn(p, key, gid) { if (!p.ownGen || !T().gens[p.ownGen] || (isGid(p.downGid) && p.downGid === gid)) p.ownGen = key; }
+const parseMarr = m => ({f: String((m && m.f) || '').split(',').filter(isGid), m: String((m && m.m) || '').split(',').filter(isGid)});
 function upKey(p) { if (p.parentGen && T().gens[p.parentGen]) return p.parentGen; const g = isGid(p.upGid) && loadedByGid(p.upGid); return g ? g.key : null; }
 /* does that generation exist (in memory, or listed in the GID index)? */
 const hasOwn = p => !!ownKey(p) || isGid(p.downGid);   // also true when that family now belongs to another account
@@ -694,6 +756,8 @@ function deleteGen(key) {
     const p = person(u); if (!p) return;
     if (p.ownGen === key) p.ownGen = null;
     if (g.id && p.downGid === g.id) p.downGid = '';
+    const other = Object.values(T().gens).find(x => x.father === u || x.mother === u);   // he / she is also a parent in another marriage
+    if (other) { if (!p.ownGen) p.ownGen = other.key; return; }
     if (!p.parentGen || !T().gens[p.parentGen]) delete T().people[u];   // keep people who still belong to another family
   });
   [...g.sons, ...g.daughters].forEach(u => {
@@ -810,8 +874,8 @@ function ingestRow(row, created) {
   if (!father || !mother) return null;
   const key = 'g' + G;
   if (T().gens[key]) return key;
-  T().gens[key] = {key, id: isGid(G) ? G : '', father, mother, sons, daughters, vis: r.vis, mine: row.mine !== false, role: row.role || '', by: row.by || '', created};
-  T().people[father].ownGen = key; T().people[mother].ownGen = key;
+  T().gens[key] = {key, id: isGid(G) ? G : '', father, mother, sons, daughters, vis: r.vis, mine: row.mine !== false, role: row.role || '', by: row.by || '', created, marr: parseMarr(row.marr)};
+  setOwn(T().people[father], key, G); setOwn(T().people[mother], key, G);
   [...sons, ...daughters].forEach(u => { T().people[u].parentGen = key; });
   S.snap[G] = JSON.stringify(r);
   S.base[G] = String(row.upd == null ? '' : row.upd);
@@ -1298,6 +1362,7 @@ function openTransfer(ref, title) {
 
 /* ---------------------------- GENERATION VIEW ---------------------------- */
 const ARROW_L = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
+const ICON_GEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 const ICON_PLUS_SM = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
 const ARROW_R = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>`;
 const ICON_COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>`;
@@ -1318,6 +1383,17 @@ const ROLE_NAME = {father: 'Father', mother: 'Mother', son: 'Son', daughter: 'Da
 
 /* Card = photo + name (+ Go button). Everything else lives in the details form.
    Go button: LEFT for father/son, RIGHT for mother/daughter. Children get it only once married. */
+/* Father / Mother wrapper: the line to the partner, and (when the parents' generation exists) a line from the card to the screen edge */
+function marrNums(list, cur) {
+  return `<div class="mnums">${list.map((gid, i) => gid === cur
+    ? `<button type="button" class="mno cur" disabled aria-label="Marriage ${i + 1} (this generation)">${i + 1}</button>`
+    : `<button type="button" class="mno" data-marry="${esc(gid)}" aria-label="Open marriage ${i + 1}">${i + 1}</button>`).join('')}</div>`;
+}
+/* marr = {list: GIDs of all marriages of this person, cur: GID of the generation on screen}; the numbers show only with 2 or more marriages */
+function coupleCard(role, hasUp, cardHtml, marr) {
+  const nums = marr && marr.list.length >= 2 ? marrNums(marr.list, marr.cur) : '';
+  return `<div class="pc ${role === 'father' ? 'pc-f' : 'pc-m'}${hasUp ? ' up' : ''}">${nums}${cardHtml}</div>`;
+}
 function personCard(p, role, key) {
   const tag = ROLE_NAME[role];
   const filled = !!p.name;
@@ -1333,20 +1409,20 @@ function personCard(p, role, key) {
     : canAdd ? `<button class="gobtn add" data-nav="${p.uid}" aria-label="${isParent ? 'Add ' + tag + '’s parents generation' : 'Add family generation'}">${ICON_PLUS_SM}</button>` : '<span class="gap"></span>';
   const uidTxt = `<span class="uid">${esc(tag)}</span>`;
   const head = `<div class="chead">${left ? btn + uidTxt : uidTxt + btn}</div>`;
-  return `<div class="card">${head}<button class="cmain" data-person="${p.uid}" data-role="${role}">${photo}${name}</button></div>`;
+  const card = `<div class="card">${head}<button class="cmain" data-person="${p.uid}" data-role="${role}">${photo}${name}</button></div>`;
+  const mg = T().gens[key];
+  return isParent ? coupleCard(role, hasGo, card, {list: (mg && mg.marr ? mg.marr[role === 'father' ? 'f' : 'm'] : []), cur: mg && mg.id}) : card;
 }
 
 function viewGen(key) {
   const g = T().gens[key];
   const F = person(g.father), M = person(g.mother);
   const kids = (list, role) => list.length ? `<div class="stack">${list.map(u => personCard(person(u), role, key)).join('')}</div>` : '';
-  setView(`${topbar(`${HOME_BTN}<div class="grow"></div>${brand}<div class="grow"></div>${MENU_BTN}`)}
-  <div class="gtop">
-    <button class="chip" id="saveChip" style="display:none"></button>
-    ${g.id ? `<button class="gid-btn" id="gidBtn" title="Copy Generation ID"><span class="k">Gen ID</span>${fmtGid(g.id)}<span class="cp">${ICON_COPY}</span></button>`
-           : `<div class="gid-pend">Fill both <b>Father</b> and <b>Mother</b> details to create the Generation ID.</div>`}
-  </div>
-  <div class="couple">
+  const mk = g.marr || {f: [], m: []}, hasm = mk.f.length > 1 || mk.m.length > 1;
+  const pill = g.id
+    ? `<div class="gid-btn"><button type="button" class="st" id="genSet" aria-label="Settings" title="Settings">${ICON_GEAR}</button><span class="mid"><span class="k">Gen ID</span> ${fmtGid(g.id)}</span><button type="button" class="cp" id="gidBtn" aria-label="Copy Generation ID" title="Copy Generation ID">${ICON_COPY}</button></div>`
+    : `<div class="gid-pend">Fill both <b>Father</b> and <b>Mother</b> details to create the Generation ID.</div>`;
+  const family = `<div class="couple${hasm ? ' hasm' : ''}">
     <div class="colm">
       ${personCard(F, 'father', key)}
       ${g.id ? `<button class="addbtn son" data-addchild="m">+ Add Son</button>` : ''}
@@ -1357,11 +1433,152 @@ function viewGen(key) {
       ${g.id ? `<button class="addbtn daughter" data-addchild="f">+ Add Daughter</button>` : ''}
       ${g.daughters.length ? kids(g.daughters, 'daughter') : ''}
     </div>
-  </div>`);
+  </div>`;
+  setView(`${topbar(`${HOME_BTN}<div class="grow"></div>${brand}<div class="grow"></div>${MENU_BTN}`)}
+  <div class="gtop">
+    <button class="chip" id="saveChip" style="display:none"></button>
+    ${pill}
+  </div>
+  ${family}`);
+  const gb = $('#gidBtn'); if (gb) gb.onclick = () => copyText(g.id).then(() => toast('Generation ID copied'), () => toast(g.id));
+  const gs = $('#genSet'); if (gs) gs.onclick = () => openGenSettings(key);
   const sc = $('#saveChip'); if (sc) sc.onclick = flushNow;
   setStatus(S.dirty ? 'saving' : 'idle');
-  const gb = $('#gidBtn');
-  if (gb) gb.onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(g.id) : Promise.reject()).then(() => toast('Generation ID copied'), () => toast(g.id));
+}
+
+/* ---------------------------- Generation settings: password ---------------------------- */
+async function openGenSettings(key) {
+  const g = T().gens[key]; if (!g || !g.id) return;
+  const m = modal(`<h3>Generation Settings</h3>
+    <div class="setrow"><span class="lbl">Generation ID</span><div class="setval"><b>${fmtGid(g.id)}</b><button type="button" class="cpy2" id="gsCopyId" aria-label="Copy">${ICON_COPY}</button></div></div>
+    <div class="setrow"><span class="lbl">Generation Password</span>
+      <div class="setval"><input class="input" id="gpVal" type="password" readonly value="" placeholder="Loading…" autocomplete="off"><button type="button" class="cpy2" id="gpEye" aria-label="Show / hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button type="button" class="cpy2" id="gpCopy" aria-label="Copy password">${ICON_COPY}</button></div>
+      <p class="note">Give the Generation ID and this password to a person who should be able to add one of the parents here as his / her second husband or wife. Keep it private.</p></div>
+    <div id="gpEdit" style="display:none;margin-bottom:12px">
+      <label class="field" style="margin-bottom:8px"><span>New password (4 to 32 characters)</span><input class="input" id="gpNew" maxlength="32" autocomplete="off" spellcheck="false"></label>
+      <div class="merr" id="gpErr"></div>
+      <div class="row"><button class="btn ghost" id="gpRand" type="button">Random</button><button class="btn" id="gpSave" type="button">Save</button></div>
+    </div>
+    <div class="row"><button class="btn ghost" id="gpChange" type="button">Change password</button><button class="btn" id="ok" type="button">Done</button></div>`);
+  const val = m.querySelector('#gpVal'), err = m.querySelector('#gpErr');
+  const showErr = t => { err.textContent = t; err.classList.toggle('show', !!t); };
+  m.querySelector('#ok').onclick = closeModal;
+  m.querySelector('#gsCopyId').onclick = () => copyText(g.id).then(() => toast('Generation ID copied'), () => toast(g.id));
+  m.querySelector('#gpEye').onclick = () => { val.type = val.type === 'password' ? 'text' : 'password'; };
+  m.querySelector('#gpCopy').onclick = () => { if (val.value) copyText(val.value).then(() => toast('Password copied'), () => toast(val.value)); };
+  m.querySelector('#gpChange').onclick = () => { const e = m.querySelector('#gpEdit'); e.style.display = e.style.display === 'none' ? '' : 'none'; if (e.style.display === '') m.querySelector('#gpNew').focus(); };
+  const set = async body => {
+    showErr('');
+    try { await settle(); const r = await api('genPassSet', {gid: g.id, ...body}); val.value = r.pass; val.type = 'text'; m.querySelector('#gpEdit').style.display = 'none'; m.querySelector('#gpNew').value = ''; toast('Password changed'); }
+    catch (e) { showErr(e.message); }
+  };
+  m.querySelector('#gpRand').onclick = () => set({random: true});
+  m.querySelector('#gpSave').onclick = () => {
+    const v = m.querySelector('#gpNew').value.trim();
+    if (v.length < 4 || v.length > 32 || /\s/.test(v)) return showErr('The password must have 4 to 32 characters, without spaces.');
+    set({pass: v});
+  };
+  try { await settle(); val.value = (await api('genPass', {gid: g.id})).pass; val.placeholder = ''; }
+  catch (e) { val.placeholder = ''; showErr(e.message); }
+}
+
+/* ---------------------------- Marriages (Add Wife / Add Husband) ---------------------------- */
+const MPH = url => `<span class="mph">${url ? `<img src="${esc(dec(url))}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ICON_USER}</span>`;
+/* open any generation by its GID: own / shared ones inside the app, the others read-only if Public */
+async function openGid(gid) {
+  if (S.nav) return;
+  if (loadedByGid(gid)) return go('#/g/' + gid);
+  if (inIndex(gid)) { try { const k = await withBusy(() => loadGen(gid)); return go('#/g/' + hashOf(k)); } catch (e) { return toast(e.message); } }
+  return openPublic(gid, true);
+}
+/* after a marriage was added / deleted the sheet changed: start again from the sheet and come back to the same generation */
+function reloadTo(gid) {
+  S.tree = null; S.index = []; S.snap = {}; S.base = {}; S.dirty = false;
+  go('#/g/' + gid);
+}
+/* A readable text for the typical problems (old backend, slow server) */
+function friendlyErr(e) {
+  const t = String((e && e.message) || e || '');
+  return /Unknown action/i.test(t) ? 'The server is still the OLD version. Paste the new Generation_gs.txt into Apps Script and deploy a New version (Deploy > Manage deployments > Edit > New version).' : t;
+}
+/* The Marriages box inside the Father / Mother popup. The "+ Add Wife / Add Husband" button works at once; the list of the marriages (shown when there are 2 or more) is fetched in the background. */
+function marrRows(role, side, d) {
+  return side.list.length < 2 ? '' : `<ul class="mlist">${side.list.map((e, i) => {
+    const sp = e.readable ? esc(e.spouse || '–') : 'Private generation';
+    const ph = e.readable ? MPH(e.photo) : `<span class="mph lock">${ICON_LOCK}</span>`;
+    const info = `<div class="mi"><b>${sp}</b><small>Gen ID ${fmtGid(e.gid)}</small></div>`;
+    if (e.current) return `<li class="mrow cur"><span class="mn">${i + 1}</span>${ph}${info}<span class="mtag">This generation</span></li>`;
+    const del = d.canEdit ? `<button type="button" class="mdel" data-mdel="${e.gid}" aria-label="Delete marriage ${i + 1}">${ICON_TRASH}</button>` : '';
+    return `<li class="mrow"><span class="mn">${i + 1}</span>${ph}${info}<button type="button" class="btn sm ghost mopen" data-mopen="${e.gid}">Open</button>${del}</li>`;
+  }).join('')}</ul>`;
+}
+async function fillMarriageSection(m, key, role, p) {
+  const g = T().gens[key], box = m.querySelector('#mSec'); if (!g || !g.id || !box) return;
+  let side = {name: p.name, n: 0};                                       // what we know before the server answers
+  const add = box.querySelector('#mAdd'), note = box.querySelector('#mNote');
+  add.onclick = () => { closeModal(); openAddMarriage(key, role, side); };
+  try {
+    await settle();
+    const d = await Promise.race([api('marriages', {gid: g.id}), new Promise((_, no) => setTimeout(() => no(new Error('The server is slow. The list of marriages could not be loaded yet.')), 25000))]);
+    const s = role === 'mother' ? d.mother : d.father;
+    if (!s || !box.isConnected) return;
+    side = {name: s.name, n: s.list.length};
+    box.querySelector('#mCnt').textContent = s.list.length;
+    box.querySelector('#mList').innerHTML = marrRows(role, s, d);
+    if (!d.canEdit) add.style.display = 'none';
+    else if (s.list.length >= d.max) { add.style.display = 'none'; note.style.display = ''; note.textContent = `One person can have at most ${d.max} marriages.`; }
+    box.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => { closeModal(); openDeleteMarriage(key, role, b.dataset.mdel, s, d); });
+    box.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => { closeModal(); openGid(b.dataset.mopen); });
+  } catch (e) {
+    if (box.isConnected) { note.style.display = ''; note.style.color = 'var(--danger)'; note.textContent = friendlyErr(e); }
+  }
+}
+/* PLUS: the Generation ID + password of the second wife's (husband's) generation - never "create a new generation" */
+function openAddMarriage(key, role, side) {
+  const g = T().gens[key]; if (!g || !side) return;
+  const noun = role === 'father' ? 'wife' : 'husband', other = role === 'father' ? 'Mother' : 'Father', me = ROLE_NAME[role];
+  const nth = side.n ? ordWord(side.n + 1).toLowerCase() + ' ' : '';
+  const m = modal(`<h3>Add ${nth}${noun}</h3>
+    <p style="margin:0 0 12px;font-size:12.5px;line-height:1.45">${tx('Enter the Generation ID and the password of the generation where the {0} is the {1}. {2} will be added there as the {3} with the same UID; that Generation ID does not change.', noun, other, '<b>' + esc(side.name) + '</b>', me)}</p>
+    <label class="field" style="margin-bottom:10px"><span>Generation ID</span><input class="input" id="mgid" inputmode="numeric" maxlength="9" placeholder="Generation ID" autocomplete="off"></label>
+    <label class="field" style="margin-bottom:0"><span>Generation Password</span><input class="input" id="mpass" maxlength="32" placeholder="Password" autocomplete="off" spellcheck="false"></label>
+    <div class="merr" id="mErr"></div>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" id="c" type="button">Cancel</button><button class="btn" id="ok" type="button">Add</button></div>`);
+  const err = m.querySelector('#mErr'), showErr = t => { err.textContent = t; err.classList.toggle('show', !!t); };
+  m.querySelector('#c').onclick = closeModal;
+  m.querySelector('#mgid').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = v.length > 4 ? v.slice(0, 4) + ' ' + v.slice(4) : v; };
+  m.querySelector('#ok').onclick = async () => {
+    const target = m.querySelector('#mgid').value.replace(/\D/g, ''), pass = m.querySelector('#mpass').value.trim();
+    if (target.length !== 8) return showErr('The Generation ID has 8 digits.');
+    const btn = m.querySelector('#ok'); btn.disabled = true; showErr('');
+    try { await settle(); await api('linkMarriage', {gid: g.id, role, target, pass}); }
+    catch (e) { btn.disabled = false; return showErr(friendlyErr(e)); }
+    closeModal(); toast('Marriage added'); reloadTo(g.id);
+  };
+}
+function openDeleteMarriage(key, role, other, side, d) {
+  const g = T().gens[key]; if (!g || !side) return;
+  const e = side.list.find(x => x.gid === other); if (!e) return;
+  const nm = '<b>' + esc(side.name) + '</b>', gid = '<b>' + fmtGid(other) + '</b>';
+  const leaveOther = !!e.stamped;                      // he was linked into that generation later: he leaves it; otherwise he leaves THIS one
+  const needPass = leaveOther && !e.canEdit;
+  const m = modal(`<h3>Delete this marriage?</h3>
+    <p style="margin:0 0 10px;font-size:12.5px;line-height:1.45">${leaveOther
+      ? tx('{0} will be taken out of Generation {1}. That generation stays as it is: a copy of {0} (same name and photo, new UID) remains there. This generation does not change.', nm, gid)
+      : tx('{0} will leave THIS generation: a copy of {0} (same name and photo, new UID) stays here. {0} stays in Generation {1}, the first marriage.', nm, gid)}</p>
+    ${needPass ? `<label class="field" style="margin-bottom:0"><span>Password of Generation ${fmtGid(other)}</span><input class="input" id="dpass" maxlength="32" autocomplete="off" spellcheck="false"></label>` : ''}
+    <div class="merr" id="mErr"></div>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" id="c" type="button">Cancel</button><button class="btn danger" id="ok" type="button">Delete</button></div>`);
+  const err = m.querySelector('#mErr'), showErr = t => { err.textContent = t; err.classList.toggle('show', !!t); };
+  m.querySelector('#c').onclick = closeModal;
+  m.querySelector('#ok').onclick = async () => {
+    const pass = needPass ? m.querySelector('#dpass').value.trim() : '';
+    if (needPass && !pass) return showErr('Enter the password of that generation.');
+    const btn = m.querySelector('#ok'); btn.disabled = true; showErr('');
+    try { await settle(); await api('unlinkMarriage', {gid: g.id, role, other, pass}); }
+    catch (x) { btn.disabled = false; return showErr(friendlyErr(x)); }
+    closeModal(); toast('Marriage deleted'); reloadTo(g.id);
+  };
 }
 
 /* Home card button: the generation may only be in the GID list, so bring that one row in first */
@@ -1396,6 +1613,7 @@ document.addEventListener('click', e => {
   const t = e.target; let el;
   const cur = findGen(curRef()); if (!cur) return;
   const key = cur.key;
+  if ((el = t.closest('[data-marry]'))) { openGid(el.dataset.marry); return; }
   if ((el = t.closest('[data-nav]'))) { if (!S.nav) navPerson(el.dataset.nav, key).catch(ex => toast(ex.message)); return; }
   if ((el = t.closest('[data-person]'))) return openPerson(key, el.dataset.person, el.dataset.role);
   if ((el = t.closest('[data-addchild]'))) return openPerson(key, null, el.dataset.addchild === 'm' ? 'son' : 'daughter');
@@ -1482,14 +1700,15 @@ function parsePub(row) {
   return o;
 }
 /* read-only card: photo + name, Go button only when that person's linked generation exists */
-function pubCard(p, role, nth) {
+function pubCard(p, role, nth, marr) {
   const left = role === 'father' || role === 'son';
   const isParent = role === 'father' || role === 'mother';
   const hasGo = isGid(p.link) && (isParent || p.married);
   const btn = hasGo ? `<button class="gobtn" data-pub="${esc(p.link)}" aria-label="${isParent ? 'Open parents' : 'Open family'}">${left ? ARROW_L : ARROW_R}</button>` : '<span class="gap"></span>';
   const uidTxt = `<span class="uid">${ROLE_NAME[role]}</span>`;
   const photo = `<div class="photo">${p.photo ? `<img src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ICON_USER}</div>`;
-  return `<div class="card"><div class="chead">${left ? btn + uidTxt : uidTxt + btn}</div><div class="cmain ro">${photo}<div class="pname">${esc(p.name)}</div></div></div>`;
+  const card = `<div class="card"><div class="chead">${left ? btn + uidTxt : uidTxt + btn}</div><div class="cmain ro">${photo}<div class="pname">${esc(p.name)}</div></div></div>`;
+  return isParent ? coupleCard(role, hasGo, card, marr) : card;
 }
 async function viewPublic(gid) {
   const top = S.token
@@ -1505,14 +1724,16 @@ async function viewPublic(gid) {
     }
   }
   const g = parsePub(PV[gid]);
+  const mr = PV[gid].marr || {}, mlist = k => String(mr[k] || '').split(',').filter(isGid), mF = {list: mlist('f'), cur: gid}, mM = {list: mlist('m'), cur: gid};
   if (!g.father || !g.mother) return setView(`${top}<div class="pubmsg"><h3>Generation not available</h3><a class="btn ghost" href="#/">Back</a></div>`);
   setView(`${top}
   <div style="height:14px"></div>
-  <div class="couple">
-    <div class="colm">${pubCard(g.father, 'father', 0)}${g.sons.length ? `<div class="stack">${g.sons.map((p, i) => pubCard(p, 'son', i + 1)).join('')}</div>` : ''}</div>
-    <div class="colm">${pubCard(g.mother, 'mother', 0)}${g.daughters.length ? `<div class="stack">${g.daughters.map((p, i) => pubCard(p, 'daughter', i + 1)).join('')}</div>` : ''}</div>
+  <div class="couple${mF.list.length > 1 || mM.list.length > 1 ? ' hasm' : ''}">
+    <div class="colm">${pubCard(g.father, 'father', 0, mF)}${g.sons.length ? `<div class="stack">${g.sons.map((p, i) => pubCard(p, 'son', i + 1)).join('')}</div>` : ''}</div>
+    <div class="colm">${pubCard(g.mother, 'mother', 0, mM)}${g.daughters.length ? `<div class="stack">${g.daughters.map((p, i) => pubCard(p, 'daughter', i + 1)).join('')}</div>` : ''}</div>
   </div>`);
   document.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => openPublic(b.dataset.pub, true));
+  document.querySelectorAll('[data-marry]').forEach(b => b.onclick = () => openPublic(b.dataset.marry, true));
 }
 
 /* ---------------------------- person form ---------------------------- */
@@ -1549,6 +1770,7 @@ function openPerson(key, uid, role) {
   const wantGender = (role === 'father' || role === 'son') ? 'm' : 'f';
   let conn = null;                                          // the person that was connected (he / she already exists in another generation)
   const locked = () => lockMarried || !!conn;
+  const hasMar = !isChild && !isNew && !!p.name && !!g.id;     // Father / Mother of a saved generation: Add Wife / Add Husband
 
   const m = modal(`<h3>${title}</h3>
     ${canConnect ? `<div class="dconn"><button type="button" class="linkbtn" id="dcOpen">&#128279; Direct Connect – add a person who is already in another generation</button>
@@ -1572,6 +1794,8 @@ function openPerson(key, uid, role) {
       ${!isChild ? '<div><span>Status</span><b style="color:var(--clay)">&#9829; Married</b></div>' : ''}
     </div>
     <input type="file" id="pFile" accept="image/*" hidden>
+    ${hasMar ? `<div class="mbox" id="mSec"><div class="mtitle"><span>Marriages</span><span class="mcnt" id="mCnt"></span></div><div id="mList"></div>
+      <button type="button" class="addm ${role}" id="mAdd"><span>+</span> Add ${role === 'father' ? 'Wife' : 'Husband'}</button><p class="note" id="mNote" style="display:none"></p></div>` : ''}
     <div class="row"><button class="btn ghost" id="c">Cancel</button><button class="btn" id="ok">Done</button></div>
     ${isChild && !isNew ? '<div class="row"><button class="btn danger" id="del">Delete</button></div>' : ''}`);
 
@@ -1588,6 +1812,7 @@ function openPerson(key, uid, role) {
       : married ? 'A + button will appear on this card to add their family generation.' : 'The + button appears after marriage.';
   };
   drawPhoto(); drawMar();
+  if (hasMar) fillMarriageSection(m, key, role, p);
   const hc = m.querySelector('#pHide'); if (hc) { hc.checked = hideVal; hc.onchange = () => { hideVal = hc.checked; drawPhoto(); }; }
   if (isChild) {                                            // elder position: 1 = eldest ("First"); the spinner moves him / her up or down the list
     const pNum = m.querySelector('#pNum'), pOrd = m.querySelector('#pOrd'), pUp = m.querySelector('#pUp'), pDn = m.querySelector('#pDn');
